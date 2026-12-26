@@ -1,0 +1,260 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000010000000000000001 /* AutoTetherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000001 /* AutoTetherApp.swift */; };
+		A10000020000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000020000000000000001 /* ContentView.swift */; };
+		A10000030000000000000001 /* BigUInt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000030000000000000001 /* BigUInt.swift */; };
+		A10000040000000000000001 /* Pake.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000040000000000000001 /* Pake.swift */; };
+		A10000050000000000000001 /* Codes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000050000000000000001 /* Codes.swift */; };
+		A10000060000000000000001 /* Auth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000060000000000000001 /* Auth.swift */; };
+		A10000070000000000000001 /* NetworkHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000070000000000000001 /* NetworkHelpers.swift */; };
+		A10000080000000000000001 /* ProxyServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000080000000000000001 /* ProxyServer.swift */; };
+		A10000090000000000000001 /* BackgroundKeepAlive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000090000000000000001 /* BackgroundKeepAlive.swift */; };
+		A10000100000000000000001 /* TetherManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000100000000000000001 /* TetherManager.swift */; };
+		A10000110000000000000001 /* CarPlayShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000110000000000000001 /* CarPlayShortcuts.swift */; };
+		A10000900000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000900000000000000001 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A20000010000000000000001 /* AutoTetherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AutoTetherApp.swift; path = AutoTether/AutoTetherApp.swift; sourceTree = "<group>"; };
+		A20000020000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ContentView.swift; path = AutoTether/UI/ContentView.swift; sourceTree = "<group>"; };
+		A20000030000000000000001 /* BigUInt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BigUInt.swift; path = AutoTether/Crypto/BigUInt.swift; sourceTree = "<group>"; };
+		A20000040000000000000001 /* Pake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Pake.swift; path = AutoTether/Crypto/Pake.swift; sourceTree = "<group>"; };
+		A20000050000000000000001 /* Codes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Codes.swift; path = AutoTether/Core/Codes.swift; sourceTree = "<group>"; };
+		A20000060000000000000001 /* Auth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Auth.swift; path = AutoTether/Core/Auth.swift; sourceTree = "<group>"; };
+		A20000070000000000000001 /* NetworkHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NetworkHelpers.swift; path = AutoTether/Core/NetworkHelpers.swift; sourceTree = "<group>"; };
+		A20000080000000000000001 /* ProxyServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProxyServer.swift; path = AutoTether/Core/ProxyServer.swift; sourceTree = "<group>"; };
+		A20000090000000000000001 /* BackgroundKeepAlive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackgroundKeepAlive.swift; path = AutoTether/Core/BackgroundKeepAlive.swift; sourceTree = "<group>"; };
+		A20000100000000000000001 /* TetherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TetherManager.swift; path = AutoTether/Core/TetherManager.swift; sourceTree = "<group>"; };
+		A20000110000000000000001 /* CarPlayShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CarPlayShortcuts.swift; path = AutoTether/Core/CarPlayShortcuts.swift; sourceTree = "<group>"; };
+		A20000900000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = AutoTether/Assets.xcassets; sourceTree = "<group>"; };
+		A20000910000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = AutoTether/Info.plist; sourceTree = "<group>"; };
+		A20000990000000000000001 /* AutoTether.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AutoTether.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B10000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		C10000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				C10000020000000000000001 /* AutoTether */,
+				C10000030000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C10000020000000000000001 /* AutoTether */ = {
+			isa = PBXGroup;
+			children = (
+				A20000010000000000000001 /* AutoTetherApp.swift */,
+				A20000020000000000000001 /* ContentView.swift */,
+				A20000030000000000000001 /* BigUInt.swift */,
+				A20000040000000000000001 /* Pake.swift */,
+				A20000050000000000000001 /* Codes.swift */,
+				A20000060000000000000001 /* Auth.swift */,
+				A20000070000000000000001 /* NetworkHelpers.swift */,
+				A20000080000000000000001 /* ProxyServer.swift */,
+				A20000090000000000000001 /* BackgroundKeepAlive.swift */,
+				A20000100000000000000001 /* TetherManager.swift */,
+				A20000110000000000000001 /* CarPlayShortcuts.swift */,
+				A20000900000000000000001 /* Assets.xcassets */,
+				A20000910000000000000001 /* Info.plist */,
+			);
+			name = AutoTether;
+			sourceTree = "<group>";
+		};
+		C10000030000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A20000990000000000000001 /* AutoTether.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D10000010000000000000001 /* AutoTether */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10000020000000000000001 /* Build configuration list for PBXNativeTarget "AutoTether" */;
+			buildPhases = (
+				B20000010000000000000001 /* Sources */,
+				B10000010000000000000001 /* Frameworks */,
+				B30000010000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AutoTether;
+			productName = AutoTether;
+			productReference = A20000990000000000000001 /* AutoTether.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F10000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+			};
+			buildConfigurationList = E10000010000000000000001 /* Build configuration list for PBXProject "AutoTether" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = C10000010000000000000001;
+			productRefGroup = C10000030000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D10000010000000000000001 /* AutoTether */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B30000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000900000000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B20000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000001 /* AutoTetherApp.swift in Sources */,
+				A10000020000000000000001 /* ContentView.swift in Sources */,
+				A10000030000000000000001 /* BigUInt.swift in Sources */,
+				A10000040000000000000001 /* Pake.swift in Sources */,
+				A10000050000000000000001 /* Codes.swift in Sources */,
+				A10000060000000000000001 /* Auth.swift in Sources */,
+				A10000070000000000000001 /* NetworkHelpers.swift in Sources */,
+				A10000080000000000000001 /* ProxyServer.swift in Sources */,
+				A10000090000000000000001 /* BackgroundKeepAlive.swift in Sources */,
+				A10000100000000000000001 /* TetherManager.swift in Sources */,
+				A10000110000000000000001 /* CarPlayShortcuts.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		E20000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E20000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E20000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AutoTether/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.autotether.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E20000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AutoTether/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.autotether.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E10000010000000000000001 /* Build configuration list for PBXProject "AutoTether" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E20000010000000000000001 /* Debug */,
+				E20000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E10000020000000000000001 /* Build configuration list for PBXNativeTarget "AutoTether" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E20000030000000000000001 /* Debug */,
+				E20000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F10000010000000000000001 /* Project object */;
+}
