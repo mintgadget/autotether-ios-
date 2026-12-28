@@ -1,8 +1,8 @@
 import Foundation
 import CoreLocation
 
-/// Keeps the iOS app alive in the background while driving with Wireless CarPlay
-/// using ultra-low-power location updates (3 km accuracy) so it never interferes with CarPlay audio.
+/// Keeps the iOS app alive in the background while driving or parked with Wireless CarPlay
+/// using continuous low-power location updates so iOS does not suspend the proxy socket.
 final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var isEnabled = false
     @Published var authorizationStatus: CLAuthorizationStatus
@@ -13,9 +13,12 @@ final class BackgroundKeepAlive: NSObject, ObservableObject, CLLocationManagerDe
         self.authorizationStatus = manager.authorizationStatus
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
-        manager.distanceFilter = 500
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically = false
+        #if os(iOS)
+        manager.showsBackgroundLocationIndicator = true
+        #endif
     }
 
     func setEnabled(_ enabled: Bool) {

@@ -289,6 +289,7 @@ private final class ClientSession {
         case socksRequest
         case connecting
         case relaying
+        case closing
         case closed
     }
 
@@ -344,6 +345,7 @@ private final class ClientSession {
         let elapsed = now.timeIntervalSince(lastActivity)
         switch state {
         case .relaying: return elapsed > 300 // 5 min idle
+        case .closing: return elapsed > 5
         case .closed: return true
         default: return elapsed > 20 // 20s handshake/connect timeout
         }
@@ -378,9 +380,9 @@ private final class ClientSession {
     }
 
     private func receiveClientData() {
-        guard state != .closed else { return }
+        guard state != .closed && state != .closing else { return }
         client.receive(minimumIncompleteLength: 1, maximumLength: 32768) { [weak self] data, _, isComplete, error in
-            guard let self = self, self.state != .closed else { return }
+            guard let self = self, self.state != .closed && self.state != .closing else { return }
             self.lastActivity = Date()
             if let data = data, !data.isEmpty {
                 if self.state == .relaying {
@@ -399,12 +401,12 @@ private final class ClientSession {
             if isComplete || error != nil {
                 if self.state == .relaying {
                     self.remote?.send(content: nil, isComplete: true, completion: .contentProcessed { _ in })
-                } else {
+                } else if self.state != .closing {
                     self.close()
                 }
                 return
             }
-            if self.state != .connecting && self.state != .closed {
+            if self.state != .connecting && self.state != .closing && self.state != .closed {
                 self.receiveClientData()
             }
         }
@@ -425,7 +427,7 @@ private final class ClientSession {
     // MARK: - SOCKS5
 
     private func processSocks5() {
-        while state != .closed && state != .connecting && state != .relaying {
+        while state != .closed && state != .closing && state != .connecting && state != .relaying {
             if state == .handshake {
                 guard buffer.count >= 2 else { return }
                 let n = Int(buffer[1])
@@ -815,8 +817,16 @@ private final class ClientSession {
     }
 
     private func sendClientAndClose(_ data: Data) {
-        client.send(content: data, completion: .contentProcessed { [weak self] _ in
-            self?.close()
+        guard state != .closed && state != .closing else { return }
+        state = .closing
+        lastActivity = Date()
+        // Send with .finalMessage + isComplete so the kernel transmits a graceful TCP FIN
+        // instead of an immediate TCP RST when cancel() runs.
+        client.send(content: data, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [weak self] _ in
+            guard let self = self else { return }
+            self.queue.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                self?.close()
+            }
         })
     }
 
