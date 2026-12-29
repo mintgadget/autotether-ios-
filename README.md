@@ -11,6 +11,29 @@ AutoTether for iOS bridges this gap:
 2. Forces all outbound connections and DNS over **cellular** using `NWParameters.requiredInterfaceType = .cellular`.
 3. Implements the exact **Protocol v2** SPAKE2 6-digit pairing (`RFC 3526 Group 14`), HMAC challenge-response login, and UDP announce (`port 29081`) expected by `autotether-car`.
 
+## Install with iloader (No Xcode Required)
+
+You can sideload the unsigned `AutoTether.ipa` onto your iPhone using [iloader](https://iloader.app) ([GitHub](https://github.com/nab138/iloader)) on Windows, macOS, or Linux with a regular free Apple ID.
+
+### Prerequisites
+- **Windows**: Install **iTunes** (required for `usbmuxd` device drivers).
+- **macOS**: Nothing extra needed (`usbmuxd` is built in).
+- **Linux**: Make sure `usbmuxd` is installed and running.
+- A USB cable and a free Apple ID (does not need to be a paid Apple Developer account).
+
+### Step-by-Step
+1. **Download the IPA**: Grab the latest `AutoTether-*.ipa` from the **Releases** section of this repository.
+2. **Install iloader**: Download the latest release for your OS from [iloader.app](https://iloader.app) or [github.com/nab138/iloader](https://github.com/nab138/iloader) and open it.
+3. **Connect your iPhone**: Unlock your iPhone, plug it into your computer via USB, and tap **Trust** on your iPhone if prompted.
+4. **Sign in**: In **iloader**, select your iPhone and sign in with your Apple ID (note: Apple ID email is case-sensitive; complete the 2FA prompt if asked).
+5. **Sideload the IPA**: Click **Import IPA**, choose the downloaded `AutoTether-*.ipa`, and wait for iloader to sign and install it.
+6. **Trust the app on your iPhone**:
+   - Go to **Settings → General → VPN & Device Management**, tap your Apple ID under *Developer App*, and tap **Trust**.
+   - If you haven't enabled Developer Mode before, go to **Settings → Privacy & Security → Developer Mode**, toggle it **ON**, and restart your iPhone when prompted.
+7. **Launch AutoTether**: Open **AutoTether** and allow **Local Network** and **Location → Always** when prompted.
+
+> **7-day refresh note (free Apple ID):** Apps signed with a free Apple ID expire after 7 days. Reconnect to **iloader** to re-sign, or use **iloader** to install **SideStore** (paired with **LocalDevVPN**) and import `AutoTether-*.ipa` inside SideStore so you can refresh it wirelessly on your iPhone without a computer.
+
 ## Build & Install (Xcode)
 
 1. Open `AutoTether.xcodeproj` in Xcode on your Mac.
@@ -25,15 +48,15 @@ AutoTether for iOS bridges this gap:
 2. In **AutoTether** on iPhone, tap **Pair** (allow Local Network permission when prompted).
 3. In **AutoTether** on the car head unit, enter the 6-digit code shown on your iPhone and enable VPN mode.
 
-## Auto-Starting When CarPlay Connects (iOS Shortcuts)
+## Hands-Free Auto-Start (iOS Shortcuts)
 
-Apple does not grant CarPlay screen entitlements to networking/proxy utilities, and iOS suspends normal background apps after ~30 seconds. To make it hands-free:
+Apple does not grant CarPlay screen entitlements to networking/proxy utilities, and iOS suspends normal background apps after ~30 seconds. To start AutoTether automatically **before** Wireless CarPlay links up (so it doesn't disconnect and reconnect):
 
-1. In the iPhone app, enable **Background Keep-Alive (Location)** and choose **Always Allow** in iOS Settings (uses 3 km low-power updates so it won't drain battery or interrupt CarPlay audio).
+1. In the iPhone app, leave **Auto-Start When Opened** and **Background Keep-Alive (Location)** enabled, and set Location for AutoTether to **Always** in iOS Settings.
 2. Open the Apple **Shortcuts** app → **Automation** → **+**:
-   - Trigger: **CarPlay** → **Connects** → **Run Immediately**.
-   - Action: **Start AutoTether**.
-3. Optionally add a second automation: **CarPlay Disconnects** → **Stop AutoTether**.
+   - Trigger: **Bluetooth** → select your car's Bluetooth → **Is Connected** → **Run Immediately**.
+   - Action: **Start AutoTether** (runs silently in the background even while your iPhone is locked).
+3. Optionally add a second automation: **CarPlay** → **Disconnects** → **Run Immediately** → **Stop AutoTether**.
 
 ## Important Caveats
 
