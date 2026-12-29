@@ -24,7 +24,7 @@ struct ContentView: View {
                     Text(proxy.isRunning ? "Sharing Active" : "Stopped")
                         .font(.headline)
                         .foregroundStyle(proxy.isRunning ? .green : .secondary)
-                    Text("Wi-Fi: \(proxy.wifiIP):\(ProxyServer.proxyPort)")
+                    Text("Wi-Fi: \(proxy.wifiIP):\(String(ProxyServer.proxyPort))")
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                     Text("Cellular: \(proxy.cellularAvailable ? "Ready" : "Unavailable")")
@@ -113,15 +113,16 @@ struct ContentView: View {
 
     private var carPlaySection: some View {
         Section {
+            Toggle("Auto-Start When Opened", isOn: $manager.autoStartOnLaunch)
             Toggle("Background Keep-Alive (Location)", isOn: Binding(
                 get: { keepAlive.isEnabled },
-                set: { keepAlive.setEnabled($0) }
+                set: { manager.setKeepAlivePreference($0) }
             ))
             Toggle("Keep Screen Awake While Open", isOn: $manager.keepAwakeWhileOpen)
         } header: {
             Text("Wireless CarPlay")
         } footer: {
-            Text("iOS suspends background apps after ~30s. Enable Background Keep-Alive (uses 3 km low-power location without touching CarPlay audio) and create an iOS Shortcuts Automation: When CarPlay Connects → Start AutoTether.")
+            Text("AutoTether v1.2 • For hands-free startup before CarPlay links up, create an iOS Shortcuts Automation: When Bluetooth Connects to your car → Start AutoTether (Run Immediately). Keep Location set to Always.")
         }
     }
 

@@ -1,17 +1,17 @@
 import AppIntents
 
 /// Allows setting up an iOS Shortcuts Automation:
-/// "When CarPlay Connects -> Start AutoTether"
+/// "When Bluetooth Connects to Car (or When CarPlay Connects) -> Start AutoTether"
+/// Uses openAppWhenRun = false so iOS can launch and start the proxy silently while the phone is locked.
 @available(iOS 17.0, *)
 struct StartAutoTetherIntent: AppIntent {
     static var title: LocalizedStringResource = "Start AutoTether"
-    static var description = IntentDescription("Starts the AutoTether proxy to share cellular internet with your car over CarPlay Wi-Fi.")
-    static var openAppWhenRun: Bool = true
+    static var description = IntentDescription("Starts the AutoTether proxy in the background to share cellular internet with your car over CarPlay Wi-Fi.")
+    static var openAppWhenRun: Bool = false
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        TetherManager.shared.startSharing()
-        TetherManager.shared.keepAlive.setEnabled(true)
+        TetherManager.shared.startSharing(enableKeepAlive: true)
         return .result()
     }
 }

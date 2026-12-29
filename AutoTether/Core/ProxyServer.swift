@@ -28,6 +28,7 @@ final class ProxyServer: ObservableObject {
     private let queue = DispatchQueue(label: "dev.autotether.ios.proxy", qos: .userInitiated)
     private var listener: NWListener?
     private var pathMonitor: NWPathMonitor?
+    private var wifiMonitor: NWPathMonitor?
     private var announceTimer: DispatchSourceTimer?
     private var statsTimer: DispatchSourceTimer?
     private var activeClients: [ObjectIdentifier: ClientSession] = [:]
@@ -48,6 +49,7 @@ final class ProxyServer: ObservableObject {
     deinit {
         stop()
         pathMonitor?.cancel()
+        wifiMonitor?.cancel()
     }
 
     private func startPathMonitor() {
@@ -63,6 +65,19 @@ final class ProxyServer: ObservableObject {
         }
         monitor.start(queue: queue)
         pathMonitor = monitor
+
+        // Watch Wi-Fi so if AutoTether starts before CarPlay links up, it announces immediately once CarPlay Wi-Fi comes online.
+        let wMonitor = NWPathMonitor(requiredInterfaceType: .wifi)
+        wMonitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            self?.queue.async {
+                guard let self = self, self.listener != nil else { return }
+                self.refreshWiFiAddressesLocked()
+                self.broadcastAnnounceLocked()
+            }
+        }
+        wMonitor.start(queue: queue)
+        wifiMonitor = wMonitor
     }
 
     func start() {
@@ -258,9 +273,12 @@ final class ProxyServer: ObservableObject {
 
     private func extractIP(from endpoint: NWEndpoint) -> String {
         if case let .hostPort(host, _) = endpoint {
-            let raw = "\(host)"
+            var raw = "\(host)"
             if let pct = raw.firstIndex(of: "%") {
-                return String(raw[..<pct])
+                raw = String(raw[..<pct])
+            }
+            if raw.hasPrefix("::ffff:") {
+                raw = String(raw.dropFirst(7))
             }
             return raw
         }

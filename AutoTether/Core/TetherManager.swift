@@ -6,6 +6,8 @@ final class TetherManager: ObservableObject {
     static let shared = TetherManager()
 
     private static let keyStorageKey = "autotether_pairing_key_v2"
+    private static let autoStartKey = "autotether_auto_start_v1"
+    private static let autoKeepAliveKey = "autotether_auto_keepalive_v1"
 
     let auth: Auth
     let proxy: ProxyServer
@@ -16,6 +18,9 @@ final class TetherManager: ObservableObject {
     @Published var pairingUntil: Date = .distantPast
     @Published var pairingTriesLeft: Int = 0
     @Published var pairingStatus: String = ""
+    @Published var autoStartOnLaunch: Bool {
+        didSet { UserDefaults.standard.set(autoStartOnLaunch, forKey: TetherManager.autoStartKey) }
+    }
     @Published var keepAwakeWhileOpen: Bool = true {
         didSet { UIApplication.shared.isIdleTimerDisabled = keepAwakeWhileOpen && proxy.isRunning }
     }
@@ -25,6 +30,11 @@ final class TetherManager: ObservableObject {
         self.auth = Auth(code: savedKey)
         self.proxy = ProxyServer(auth: auth)
         self.isPaired = auth.isPaired
+        if UserDefaults.standard.object(forKey: TetherManager.autoStartKey) == nil {
+            self.autoStartOnLaunch = true
+        } else {
+            self.autoStartOnLaunch = UserDefaults.standard.bool(forKey: TetherManager.autoStartKey)
+        }
 
         auth.onPairingChanged = { [weak self] digits, until, tries, status in
             DispatchQueue.main.async {
@@ -43,11 +53,32 @@ final class TetherManager: ObservableObject {
         }
     }
 
-    func startSharing() {
+    func autoStartIfNeeded() {
+        guard isPaired && autoStartOnLaunch && !proxy.isRunning else { return }
+        startSharing()
+    }
+
+    func startSharing(enableKeepAlive: Bool? = nil) {
         proxy.start()
+        let shouldKeepAlive: Bool
+        if let explicit = enableKeepAlive {
+            shouldKeepAlive = explicit
+        } else if UserDefaults.standard.object(forKey: TetherManager.autoKeepAliveKey) == nil {
+            shouldKeepAlive = true
+        } else {
+            shouldKeepAlive = UserDefaults.standard.bool(forKey: TetherManager.autoKeepAliveKey)
+        }
+        if shouldKeepAlive {
+            keepAlive.setEnabled(true)
+        }
         if keepAwakeWhileOpen {
             UIApplication.shared.isIdleTimerDisabled = true
         }
+    }
+
+    func setKeepAlivePreference(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: TetherManager.autoKeepAliveKey)
+        keepAlive.setEnabled(enabled)
     }
 
     func stopSharing() {
