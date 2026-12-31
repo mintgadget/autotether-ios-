@@ -122,7 +122,7 @@ struct ContentView: View {
         } header: {
             Text("Wireless CarPlay")
         } footer: {
-            Text("AutoTether v1.2 • For hands-free startup before CarPlay links up, create an iOS Shortcuts Automation: When Bluetooth Connects to your car → Start AutoTether (Run Immediately). Keep Location set to Always.")
+            Text("AutoTether v1.2.1 • For hands-free startup before CarPlay links up, create an iOS Shortcuts Automation: When Bluetooth Connects to your car → Start AutoTether (Run Immediately). Keep Location set to Always.")
         }
     }
 

@@ -334,6 +334,7 @@ private final class ClientSession {
     private var isHttpConnect = false
     private var pendingForwardPayload: Data?
     private var lastActivity = Date()
+    private var clientHalfClosed = false
 
     init(
         client: NWConnection,
@@ -362,7 +363,7 @@ private final class ClientSession {
     func isExpired(now: Date) -> Bool {
         let elapsed = now.timeIntervalSince(lastActivity)
         switch state {
-        case .relaying: return elapsed > 300 // 5 min idle
+        case .relaying: return elapsed > (clientHalfClosed ? 5 : 90)
         case .closing: return elapsed > 5
         case .closed: return true
         default: return elapsed > 20 // 20s handshake/connect timeout
@@ -405,9 +406,11 @@ private final class ClientSession {
             if let data = data, !data.isEmpty {
                 if self.state == .relaying {
                     self.onBytes(Int64(data.count), 0)
-                    self.remote?.send(content: data, isComplete: isComplete, completion: .contentProcessed { [weak self] sendErr in
+                    if isComplete { self.clientHalfClosed = true }
+                    let ctx: NWConnection.ContentContext = isComplete ? .finalMessage : .defaultMessage
+                    self.remote?.send(content: data, contentContext: ctx, isComplete: isComplete, completion: .contentProcessed { [weak self] sendErr in
                         guard let self = self, self.state != .closed else { return }
-                        if sendErr != nil { self.close(); return }
+                        if sendErr != nil || error != nil { self.close(); return }
                         if !isComplete { self.receiveClientData() }
                     })
                     return
@@ -416,9 +419,16 @@ private final class ClientSession {
                     self.processHandshake()
                 }
             }
-            if isComplete || error != nil {
+            if error != nil {
+                self.close()
+                return
+            }
+            if isComplete {
                 if self.state == .relaying {
-                    self.remote?.send(content: nil, isComplete: true, completion: .contentProcessed { _ in })
+                    self.clientHalfClosed = true
+                    self.remote?.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [weak self] err in
+                        if err != nil { self?.close() }
+                    })
                 } else if self.state != .closing {
                     self.close()
                 }
