@@ -6,6 +6,84 @@ struct LogEntry: Identifiable, Hashable {
     let text: String
 }
 
+struct ThroughputSample: Identifiable, Hashable {
+    let id: Int
+    let upBps: Double
+    let downBps: Double
+}
+
+struct DomainTraffic: Identifiable, Hashable {
+    var id: String { domain }
+    let domain: String
+    let bytes: Int64
+}
+
+/// Conservative telemetry, analytics, and ad-domain blocklist to reduce wasted cellular data.
+private enum TelemetryBlocker {
+    private static let exactOrSuffixHosts: [String] = [
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "google-analytics.com",
+        "googletagmanager.com",
+        "app-measurement.com",
+        "crashlytics.com",
+        "firebaselogging-pa.googleapis.com",
+        "adservice.google.com",
+        "ads.pubmatic.com",
+        "adnxs.com",
+        "adsrvr.org",
+        "taboola.com",
+        "outbrain.com",
+        "scorecardresearch.com",
+        "quantserve.com",
+        "hotjar.com",
+        "mixpanel.com",
+        "segment.io",
+        "segment.com",
+        "amplitude.com",
+        "appsflyer.com",
+        "adjust.com",
+        "branch.io",
+        "bugsnag.com",
+        "sentry.io",
+        "umeng.com",
+        "cnzz.com",
+        "log.aliyuncs.com",
+        "telemetry.microsoft.com",
+        "vortex.data.microsoft.com"
+    ]
+
+    static func shouldBlock(host: String) -> Bool {
+        let lower = host.lowercased()
+        for blocked in exactOrSuffixHosts {
+            if lower == blocked || lower.hasSuffix("." + blocked) {
+                return true
+            }
+        }
+        return false
+    }
+
+    static func normalizeDomain(_ host: String) -> String {
+        let lower = host.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if lower.isEmpty { return "unknown" }
+        // Keep IPv4/IPv6 literals as-is
+        if lower.contains(":") || lower.allSatisfy({ $0.isNumber || $0 == "." }) {
+            return lower
+        }
+        let parts = lower.split(separator: ".")
+        guard parts.count > 2 else { return lower }
+        let secondLast = parts[parts.count - 2]
+        let last = parts[parts.count - 1]
+        // Preserve multi-part public suffixes like .co.uk, .com.my, .com.au
+        let commonSecondLevel: Set<String> = ["co", "com", "net", "org", "gov", "edu", "ac"]
+        if last.count == 2 && commonSecondLevel.contains(String(secondLast)) && parts.count >= 3 {
+            return parts.suffix(3).joined(separator: ".")
+        }
+        return parts.suffix(2).joined(separator: ".")
+    }
+}
+
 /// Dual SOCKS5 + HTTP proxy + AutoTether Protocol v2 control server on TCP port 29080.
 /// Listens on Wi-Fi (for Wireless CarPlay head units) and routes all outbound connections
 /// strictly over cellular (`NWParameters.requiredInterfaceType = .cellular`).
@@ -16,13 +94,25 @@ final class ProxyServer: ObservableObject {
 
     @Published var isRunning = false
     @Published var wifiIP: String = "-"
+    @Published var wifiConnected = false
     @Published var cellularAvailable = false
     @Published var activeConnections = 0
     @Published var totalConnections = 0
     @Published var refusedConnections = 0
     @Published var bytesUp: Int64 = 0
     @Published var bytesDown: Int64 = 0
+    @Published var sessionStart: Date? = nil
+    @Published var sessionElapsed: TimeInterval = 0
+    @Published var speedUpBps: Double = 0
+    @Published var speedDownBps: Double = 0
+    @Published var throughputHistory: [ThroughputSample] = []
+    @Published var topDomains: [DomainTraffic] = []
+    @Published var blockedRequests: Int = 0
     @Published var logs: [LogEntry] = []
+
+    var onTrafficDelta: ((Int64, Int64) -> Void)?
+    var onCarLoggedIn: (() -> Void)?
+    var onWiFiStatusChanged: ((Bool) -> Void)?
 
     let auth: Auth
     private let queue = DispatchQueue(label: "dev.autotether.ios.proxy", qos: .userInitiated)
@@ -34,12 +124,24 @@ final class ProxyServer: ObservableObject {
     private var activeClients: [ObjectIdentifier: ClientSession] = [:]
     private var currentSubnets: [LocalWiFiAddress] = []
     private var cellularUp = false
+    private var blockTelemetryAdsEnabled = true
 
     // Queue-isolated counters flushed to @Published every 0.5s to avoid main-thread flooding
     private var qTotalConnections = 0
     private var qRefusedConnections = 0
     private var qBytesUp: Int64 = 0
     private var qBytesDown: Int64 = 0
+    private var qLastFlushedUp: Int64 = 0
+    private var qLastFlushedDown: Int64 = 0
+    private var qLastSampleUp: Int64 = 0
+    private var qLastSampleDown: Int64 = 0
+    private var qLastSampleTime = Date()
+    private var qSampleIndex = 0
+    private var qHistory: [ThroughputSample] = []
+    private var qDomainBytes: [String: Int64] = [:]
+    private var qBlockedRequests = 0
+    private var qSessionStart: Date? = nil
+    private var qTickCount = 0
 
     init(auth: Auth) {
         self.auth = auth
@@ -50,6 +152,12 @@ final class ProxyServer: ObservableObject {
         stop()
         pathMonitor?.cancel()
         wifiMonitor?.cancel()
+    }
+
+    func setBlockTelemetryAds(_ enabled: Bool) {
+        queue.async { [weak self] in
+            self?.blockTelemetryAdsEnabled = enabled
+        }
     }
 
     private func startPathMonitor() {
@@ -69,11 +177,18 @@ final class ProxyServer: ObservableObject {
         // Watch Wi-Fi so if AutoTether starts before CarPlay links up, it announces immediately once CarPlay Wi-Fi comes online.
         let wMonitor = NWPathMonitor(requiredInterfaceType: .wifi)
         wMonitor.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
+            let isUp = path.status == .satisfied
             self?.queue.async {
-                guard let self = self, self.listener != nil else { return }
+                guard let self = self else { return }
                 self.refreshWiFiAddressesLocked()
-                self.broadcastAnnounceLocked()
+                let hasWiFi = isUp && !self.currentSubnets.isEmpty
+                DispatchQueue.main.async {
+                    self.wifiConnected = hasWiFi
+                    self.onWiFiStatusChanged?(hasWiFi)
+                }
+                if isUp && self.listener != nil {
+                    self.broadcastAnnounceLocked()
+                }
             }
         }
         wMonitor.start(queue: queue)
@@ -85,6 +200,38 @@ final class ProxyServer: ObservableObject {
             guard let self = self, self.listener == nil else { return }
             self.refreshWiFiAddressesLocked()
             self.auth.reset()
+
+            // Reset per-session metrics cleanly
+            let now = Date()
+            self.qSessionStart = now
+            self.qTotalConnections = 0
+            self.qRefusedConnections = 0
+            self.qBytesUp = 0
+            self.qBytesDown = 0
+            self.qLastFlushedUp = 0
+            self.qLastFlushedDown = 0
+            self.qLastSampleUp = 0
+            self.qLastSampleDown = 0
+            self.qLastSampleTime = now
+            self.qSampleIndex = 0
+            self.qHistory = []
+            self.qDomainBytes.removeAll()
+            self.qBlockedRequests = 0
+            self.qTickCount = 0
+
+            DispatchQueue.main.async {
+                self.sessionStart = now
+                self.sessionElapsed = 0
+                self.totalConnections = 0
+                self.refusedConnections = 0
+                self.bytesUp = 0
+                self.bytesDown = 0
+                self.speedUpBps = 0
+                self.speedDownBps = 0
+                self.throughputHistory = []
+                self.topDomains = []
+                self.blockedRequests = 0
+            }
 
             let params = NWParameters.tcp
             params.allowLocalEndpointReuse = true
@@ -125,9 +272,19 @@ final class ProxyServer: ObservableObject {
             }
             self.activeClients.removeAll()
             self.auth.reset()
+            self.qSessionStart = nil
+            let deltaUp = self.qBytesUp - self.qLastFlushedUp
+            let deltaDown = self.qBytesDown - self.qLastFlushedDown
+            self.qLastFlushedUp = self.qBytesUp
+            self.qLastFlushedDown = self.qBytesDown
             DispatchQueue.main.async {
+                if deltaUp > 0 || deltaDown > 0 {
+                    self.onTrafficDelta?(deltaUp, deltaDown)
+                }
                 self.isRunning = false
                 self.activeConnections = 0
+                self.speedUpBps = 0
+                self.speedDownBps = 0
             }
             self.log("Proxy stopped.")
         }
@@ -161,7 +318,11 @@ final class ProxyServer: ObservableObject {
         let addrs = NetworkHelpers.wifiAddresses()
         currentSubnets = addrs
         let display = addrs.first?.ipAddress ?? "No Wi-Fi IP"
-        DispatchQueue.main.async { self.wifiIP = display }
+        let hasAddr = !addrs.isEmpty
+        DispatchQueue.main.async {
+            self.wifiIP = display
+            self.wifiConnected = hasAddr
+        }
     }
 
     private func startStatsTimerLocked() {
@@ -171,23 +332,81 @@ final class ProxyServer: ObservableObject {
         timer.setEventHandler { [weak self] in
             guard let self = self else { return }
             let now = Date()
+            self.qTickCount += 1
+
             // Close stalled/idle sessions
             for (_, session) in self.activeClients {
                 if session.isExpired(now: now) {
                     session.close()
                 }
             }
+
             let active = self.activeClients.count
             let total = self.qTotalConnections
             let refused = self.qRefusedConnections
             let up = self.qBytesUp
             let down = self.qBytesDown
+            let blocked = self.qBlockedRequests
+            let elapsed = self.qSessionStart.map { now.timeIntervalSince($0) } ?? 0
+
+            let deltaUp = up - self.qLastFlushedUp
+            let deltaDown = down - self.qLastFlushedDown
+            self.qLastFlushedUp = up
+            self.qLastFlushedDown = down
+
+            // Update throughput sparkline every 1.0s (every 2 ticks)
+            var updatedHistory: [ThroughputSample]? = nil
+            var upBps: Double? = nil
+            var downBps: Double? = nil
+            var updatedDomains: [DomainTraffic]? = nil
+
+            if self.qTickCount % 2 == 0 {
+                let dt = max(0.5, now.timeIntervalSince(self.qLastSampleTime))
+                let sUp = Double(max(0, up - self.qLastSampleUp)) / dt
+                let sDown = Double(max(0, down - self.qLastSampleDown)) / dt
+                self.qLastSampleUp = up
+                self.qLastSampleDown = down
+                self.qLastSampleTime = now
+
+                self.qSampleIndex += 1
+                self.qHistory.append(ThroughputSample(id: self.qSampleIndex, upBps: sUp, downBps: sDown))
+                if self.qHistory.count > 40 {
+                    self.qHistory.removeFirst(self.qHistory.count - 40)
+                }
+                updatedHistory = self.qHistory
+                upBps = sUp
+                downBps = sDown
+
+                // Keep dictionary bounded to avoid unbounded memory growth on long trips
+                if self.qDomainBytes.count > 120 {
+                    let top = self.qDomainBytes.sorted { $0.value > $1.value }.prefix(60)
+                    self.qDomainBytes = Dictionary(uniqueKeysWithValues: top.map { ($0.key, $0.value) })
+                }
+                updatedDomains = self.qDomainBytes
+                    .sorted { $0.value > $1.value }
+                    .prefix(5)
+                    .map { DomainTraffic(domain: $0.key, bytes: $0.value) }
+            }
+
             DispatchQueue.main.async {
                 self.activeConnections = active
                 self.totalConnections = total
                 self.refusedConnections = refused
                 self.bytesUp = up
                 self.bytesDown = down
+                self.blockedRequests = blocked
+                self.sessionElapsed = elapsed
+                if let hist = updatedHistory, let u = upBps, let d = downBps {
+                    self.throughputHistory = hist
+                    self.speedUpBps = u
+                    self.speedDownBps = d
+                }
+                if let domains = updatedDomains {
+                    self.topDomains = domains
+                }
+                if deltaUp > 0 || deltaDown > 0 {
+                    self.onTrafficDelta?(deltaUp, deltaDown)
+                }
             }
         }
         timer.resume()
@@ -247,19 +466,34 @@ final class ProxyServer: ObservableObject {
             queue: queue,
             auth: auth,
             isCellularAvailable: { [weak self] in self?.cellularUp ?? false },
-            isDestinationBlocked: { [weak self] ip in
-                if IPv4.isBlockedDestination(ip) { return true }
-                if let subnets = self?.currentSubnets {
-                    for s in subnets where s.contains(ip: ip) { return true }
+            isDestinationBlocked: { [weak self] host in
+                guard let self = self else { return true }
+                if IPv4.isBlockedDestination(host) { return true }
+                for s in self.currentSubnets where s.contains(ip: host) { return true }
+                if self.blockTelemetryAdsEnabled && TelemetryBlocker.shouldBlock(host: host) {
+                    self.qBlockedRequests += 1
+                    return true
                 }
                 return false
             },
-            onBytes: { [weak self] up, down in
-                self?.qBytesUp += up
-                self?.qBytesDown += down
+            onBytes: { [weak self] up, down, domain in
+                guard let self = self else { return }
+                self.qBytesUp += up
+                self.qBytesDown += down
+                if let domain = domain, !domain.isEmpty {
+                    let sum = up + down
+                    if sum > 0 {
+                        self.qDomainBytes[domain, default: 0] += sum
+                    }
+                }
             },
             onRefused: { [weak self] in
                 self?.qRefusedConnections += 1
+            },
+            onCarLogin: { [weak self] in
+                DispatchQueue.main.async {
+                    self?.onCarLoggedIn?()
+                }
             },
             onLog: { [weak self] msg in self?.log(msg) },
             onClose: { [weak self] id in
@@ -321,8 +555,9 @@ private final class ClientSession {
     private let auth: Auth
     private let isCellularAvailable: () -> Bool
     private let isDestinationBlocked: (String) -> Bool
-    private let onBytes: (Int64, Int64) -> Void
+    private let onBytes: (Int64, Int64, String?) -> Void
     private let onRefused: () -> Void
+    private let onCarLogin: () -> Void
     private let onLog: (String) -> Void
     private let onClose: (ObjectIdentifier) -> Void
 
@@ -333,6 +568,7 @@ private final class ClientSession {
     private var buffer: [UInt8] = []
     private var isHttpConnect = false
     private var pendingForwardPayload: Data?
+    private var targetDomain: String?
     private var lastActivity = Date()
     private var clientHalfClosed = false
 
@@ -343,8 +579,9 @@ private final class ClientSession {
         auth: Auth,
         isCellularAvailable: @escaping () -> Bool,
         isDestinationBlocked: @escaping (String) -> Bool,
-        onBytes: @escaping (Int64, Int64) -> Void,
+        onBytes: @escaping (Int64, Int64, String?) -> Void,
         onRefused: @escaping () -> Void,
+        onCarLogin: @escaping () -> Void,
         onLog: @escaping (String) -> Void,
         onClose: @escaping (ObjectIdentifier) -> Void
     ) {
@@ -356,6 +593,7 @@ private final class ClientSession {
         self.isDestinationBlocked = isDestinationBlocked
         self.onBytes = onBytes
         self.onRefused = onRefused
+        self.onCarLogin = onCarLogin
         self.onLog = onLog
         self.onClose = onClose
     }
@@ -405,7 +643,7 @@ private final class ClientSession {
             self.lastActivity = Date()
             if let data = data, !data.isEmpty {
                 if self.state == .relaying {
-                    self.onBytes(Int64(data.count), 0)
+                    self.onBytes(Int64(data.count), 0, self.targetDomain)
                     if isComplete { self.clientHalfClosed = true }
                     let ctx: NWConnection.ContentContext = isComplete ? .finalMessage : .defaultMessage
                     self.remote?.send(content: data, contentContext: ctx, isComplete: isComplete, completion: .contentProcessed { [weak self] sendErr in
@@ -685,6 +923,7 @@ private final class ClientSession {
             let ok = auth.login(cn: params["cn"], sn: params["sn"], mac: params["mac"], fromIP: clientIP)
             if ok {
                 onLog("Car logged in from \(clientIP)")
+                onCarLogin()
             } else {
                 onRefused()
             }
@@ -728,6 +967,7 @@ private final class ClientSession {
             return
         }
 
+        targetDomain = TelemetryBlocker.normalizeDomain(host)
         state = .connecting
         lastActivity = Date()
         let params = NWParameters.tcp
@@ -769,7 +1009,7 @@ private final class ClientSession {
         }
         if let payload = pendingForwardPayload {
             pendingForwardPayload = nil
-            onBytes(Int64(payload.count), 0)
+            onBytes(Int64(payload.count), 0, targetDomain)
             remote?.send(content: payload, completion: .contentProcessed { [weak self] err in
                 if err != nil { self?.close() }
             })
@@ -777,7 +1017,7 @@ private final class ClientSession {
         if !buffer.isEmpty {
             let leftover = Data(buffer)
             buffer.removeAll()
-            onBytes(Int64(leftover.count), 0)
+            onBytes(Int64(leftover.count), 0, targetDomain)
             remote?.send(content: leftover, completion: .contentProcessed { [weak self] err in
                 if err != nil { self?.close() }
             })
@@ -792,7 +1032,7 @@ private final class ClientSession {
             guard let self = self, self.state == .relaying else { return }
             self.lastActivity = Date()
             if let data = data, !data.isEmpty {
-                self.onBytes(0, Int64(data.count))
+                self.onBytes(0, Int64(data.count), self.targetDomain)
                 self.client.send(content: data, completion: .contentProcessed { [weak self] sendErr in
                     if sendErr != nil { self?.close(); return }
                     if isComplete {
